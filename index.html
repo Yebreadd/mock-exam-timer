@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>模拟考试计时器</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#15233d;--muted:#566780;--line:#dee5f0;--blue:#275dee;--soft:#edf3ff;font:16px/1.45 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+body{margin:0;min-height:100vh;min-height:100svh;background:radial-gradient(ellipse at 10% 8%,#e6efff,transparent 56%),linear-gradient(115deg,#f6f9ff,#f1f4fc);display:grid;place-items:center;padding:42px 5vw}
+main{width:min(1080px,100%)}
+header,.tools,h1,button,.row,.status,.remaining,.ends,.actions,.settings,.durations,.lab,.scale{display:flex;align-items:center}
+header,.ends,.lab{justify-content:space-between}
+header{margin:0 0 23px}
+h1{font-size:clamp(20px,2.2vw,26px);gap:13px;margin:0;letter-spacing:.025em;font-weight:700}
+svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.logo{color:var(--blue);height:37px;width:37px;stroke-width:2.3}
+button,input{font:inherit;color:inherit;font-variant-numeric:tabular-nums}
+button{cursor:pointer;border:1px solid var(--line);background:white;gap:9px;justify-content:center;border-radius:13px;min-height:46px;padding:0 17px;transition:background .16s,transform .16s,border-color .16s}
+button:hover:not(:disabled){background:#f2f6ff;border-color:#bacdfd}
+button:active:not(:disabled){transform:scale(.97)}
+button:focus-visible,input:focus-visible{outline:3px solid #95b4ff;outline-offset:3px}
+button:disabled{cursor:default}
+.tools{gap:10px}
+.tools button{font-size:14px;min-height:42px;background:#ffffffc9;color:#394c68;padding:0 13px;border-radius:12px}
+.tools button:last-child{width:44px;padding:0}
+.tools svg{width:19px}
+#sound[aria-pressed=true] svg{color:var(--blue)}
+.panel{border:1px solid #e2e8f3;border-radius:30px;background:white;box-shadow:0 22px 65px -24px #2848762b,0 4px 9px #264d8505;overflow:hidden}
+.face{display:grid;grid-template-columns:40% 1fr;align-items:center;padding:clamp(34px,5.2vw,68px) 6.4%;gap:6.5%}
+#analog{width:100%;height:auto;stroke:none;overflow:visible;filter:drop-shadow(0 11px 14px #29487a1c)}
+.readout{min-width:0;container-type:inline-size}
+.row{gap:14px;font-size:18px;letter-spacing:.05em;font-weight:600}
+.status{background:var(--soft);color:#2457d4;padding:5px 12px;border-radius:99px;font-size:14px;gap:7px;letter-spacing:0;font-weight:500}
+.status:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+[data-mode=running] .status{background:#e6f8f1;color:#087557}
+[data-mode=paused] .status{background:#fff3db;color:#9b5903}
+[data-mode=done] .status{background:#ffeaed;color:#b72a40}
+#now,.number,.ends,input,.duration{font-family:Arial,"Helvetica Neue",sans-serif;font-variant-numeric:tabular-nums}
+#now{display:flex;align-items:center;justify-content:space-between;font-size:8vw;font-size:21.5cqw;line-height:1.13;font-weight:600;letter-spacing:-.04em;margin:4.3cqw 0 4.8cqw -0.04em}
+#now b{display:grid;gap:.22em;padding:0 .045em}
+#now b:after,#now b:before{content:"";width:.107em;height:.107em;background:currentColor;border-radius:50%}
+.remaining{color:var(--muted);font-weight:500;gap:11px;font-size:17px}
+.remaining svg{width:19px}
+.number{color:var(--blue);font-weight:600;font-size:clamp(25px,6.7cqw,36px);letter-spacing:.01em;margin-left:4px}
+.track{margin:8cqw 0 13px;position:relative;height:7px;border-radius:10px;background:#e9eef7}
+#fill{position:relative;left:0;top:0;height:100%;width:0;border-radius:inherit;background:var(--blue)}
+#fill:after{content:"";position:absolute;right:-8px;top:50%;transform:translateY(-50%);width:12px;height:12px;border:3px solid #fff;background:inherit;border-radius:100%;box-shadow:0 1px 6px #214b9f4a}
+.ends{font-size:16px;color:var(--muted);font-weight:500}
+.config{border-top:1px solid #e5eaf3;padding:30px 4.6% 35px;background:#fbfcff;display:flex;align-items:flex-end;gap:24px;justify-content:space-between}
+.settings{gap:clamp(14px,2vw,28px);flex:1}
+.lab,label{display:block;font-size:14px;font-weight:500;color:var(--muted);margin:0 0 10px}
+input{font-size:19px;font-weight:600;display:block;height:50px;border-radius:12px;border:1px solid #d9e1ef;background:#fff;padding:0 12px;min-width:0;width:100%;text-align:center}
+input::-webkit-calendar-picker-indicator{opacity:.68;cursor:pointer;width:18px;height:18px;margin-left:6px}
+input:disabled{color:var(--muted);opacity:1;background:#f2f5fb}
+.field{width:clamp(132px,12vw,150px)}
+.durations{gap:6px}
+.durations button{font-size:16px;font-family:Arial,sans-serif;font-weight:500;height:50px;padding:0 14px;border-radius:12px}
+.durations [aria-pressed=true]{background:#eaf1ff;border-color:#abc2ff;color:#2054e0;font-weight:600}
+.durations button:disabled:not([aria-pressed=true]){opacity:.52}
+.actions{gap:12px}
+.actions button,dialog button{height:50px;font-weight:600}
+.primary{background:var(--blue);border-color:var(--blue);color:white;min-width:148px;box-shadow:0 5px 15px #275dee2b}
+.primary:hover:not(:disabled){background:#174dda;border-color:#174dda}
+.primary svg{width:18px}
+#reset{color:#45546b}
+button svg{pointer-events:none}
+button:disabled.primary{opacity:.55}
+dialog{padding:30px;border-radius:22px;border:1px solid var(--line);box-shadow:0 12px 65px #0e244330;width:min(390px,90vw);color:inherit}
+dialog::backdrop{background:#13274252;backdrop-filter:blur(3px)}
+dialog h2{margin:0;font-size:21px}
+dialog p{color:var(--muted);margin:12px 0 26px}
+dialog form{display:flex;gap:12px;justify-content:end}
+dialog .primary{min-width:110px}
+.warn .number,.warn #now{color:#c54723}
+.warn #fill{background:#e35a2e}
+#message{margin:0;text-align:center;color:#a43b18;background:#fff2e9;font-size:15px;padding:11px 8px}
+#message:empty,[hidden]{display:none!important}
+:fullscreen main{width:min(1320px,100%)}
+:fullscreen .face{padding-top:4vh;padding-bottom:4vh}
+:fullscreen #analog{max-width:54vh;justify-self:center}
+@media(max-width:1060px){
+.config{flex-wrap:wrap;gap:22px}
+.settings{flex-basis:100%;justify-content:space-between}
+.field{flex:1}
+.actions{flex:1;justify-content:flex-end}
+#toggle{flex:1}
+.face{padding:4.7% 5.7%}
+}
+@media(max-width:700px){
+body{padding:19px 4vw}
+header{margin:0 2px 16px}.logo{width:29px;height:29px}h1{gap:7px;font-size:18px}
+.tools{gap:6px}.tools button,.tools button:last-child{min-height:37px;width:37px;padding:0}.tools span{display:none}
+.panel{border-radius:23px}
+.face{display:flex;flex-direction:column;gap:20px;padding:6% 8% 5%}
+#analog{width:min(57vw,28svh,260px)}
+.readout{width:100%;max-width:405px}
+.row{font-size:15px;gap:9px}
+.status{font-size:13px;padding:3px 10px}
+#now{margin:2cqw 0}
+.remaining{font-size:15px;gap:7px}.remaining svg{width:17px}
+.track{margin:6.5cqw 0 9px;height:6px}
+.ends{font-size:14px}
+.config{padding:18px 6% 21px;gap:17px}
+.settings{flex-wrap:wrap;gap:14px}
+.field{width:45%;flex:1 1 42%}
+.lab,label{margin:0 0 6px}
+input,.actions button{height:45px;min-height:45px}
+input{font-size:17px;padding:0 7px}
+.quick{display:flex;align-items:center;justify-content:space-between;width:100%;gap:9px}
+.quick .lab{margin:0;font-size:13px}
+.durations button{height:35px;min-height:35px;flex:1;padding:0 6px;font-size:14px;border-radius:9px}
+.durations{flex:1}
+.actions button{padding:0 12px}
+.primary{min-width:125px}
+}
+@media(max-height:740px) and (min-width:701px){body{padding-block:20px}header{margin-bottom:16px}.face{padding-block:26px}#analog{max-width:46vh;justify-self:center}.config{padding-block:20px}}
+@media(max-height:750px) and (max-width:700px){#analog{width:min(44vw,21vh)}.face{gap:13px;padding-block:4%}.config{gap:11px;padding-block:13px}.settings{row-gap:10px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1><svg class="logo" viewBox="0 0 32 32"><circle cx="16" cy="17.5" r="12.3"/><path d="M13 1.8h6M16 2v3M25 8l2-2M16 10.5v7l5 3"/></svg>模拟考试计时器</h1>
+<div class="tools">
+<button id="sound" aria-pressed="true" aria-label="提示音" title="剩余 15 分钟、5 分钟和交卷时响铃"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21q2 2 4 0"/><path id="mute" d="M2 2l20 20" stroke-width="2.8" hidden/></svg><span>提示音</span></button>
+<button id="full" aria-label="全屏" title="全屏"><svg viewBox="0 0 24 24"><path id="corners" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+</div>
+</header>
+<section class="panel" data-mode="ready" id="panel">
+<div class="face">
+<svg id="analog" viewBox="-180 -180 360 360" aria-hidden="true">
+<defs>
+<linearGradient id="bezel" x1=".18" y1="0" x2=".78" y2="1"><stop stop-color="#f8faff"/><stop offset=".42" stop-color="#dce5f3"/><stop offset=".65" stop-color="#f2f5fb"/><stop offset="1" stop-color="#cad6ea"/></linearGradient>
+<radialGradient id="dial"><stop offset=".72" stop-color="#fff"/><stop offset=".96" stop-color="#fafcff"/><stop offset="1" stop-color="#e9eff9"/></radialGradient>
+</defs>
+<circle r="179" fill="url(#bezel)" stroke="#d6e0f0" stroke-width="1"/>
+<circle r="170" fill="url(#dial)" stroke="#bdcbe0" stroke-width="1.2"/>
+<g id="ticks"></g><g id="nums" fill="#192943" text-anchor="middle" font-family="Arial,sans-serif" font-size="27" font-weight="500"></g>
+<path id="hour" d="M0 10V-84" stroke="#15233b" stroke-width="10"/>
+<path id="minute" d="M0 14V-127" stroke="#15233b" stroke-width="6.5"/>
+<circle r="10.5" fill="#15233b"/>
+<g id="second" fill="#275dee"><path d="M0 33V-143" stroke="#275dee" stroke-width="2.5"/><circle r="7.5"/><circle r="2.4" fill="white"/></g>
+</svg>
+<div class="readout">
+<div class="row">模拟时间<span class="status" id="state" role="status">未开始</span></div>
+<div id="now" role="timer"><span id="hh">14</span><b></b><span id="mm">30</span><b></b><span id="ss">00</span></div>
+<div class="remaining"><svg viewBox="0 0 24 24"><path d="M5 3h14M5 21h14M7 3v4c0 2 3 4 5 5-2 1-5 3-5 5v4M17 3v4c0 2-3 4-5 5 2 1 5 3 5 5v4"/></svg>剩余时间<span class="number" id="left">02:00:00</span></div>
+<div class="track"><div id="fill"></div></div>
+<div class="ends"><span id="from">14:30</span><span id="to">16:30</span></div>
+</div>
+</div>
+<p id="message" role="status"></p>
+<div class="config">
+<div class="settings">
+<div class="field"><label for="start">开考时间</label><input type="time" id="start" required value="14:30" step="60"></div>
+<div class="field"><label for="end">交卷时间</label><input type="time" id="end" required value="16:30" step="60"></div>
+<div class="quick"><span class="lab">考试时长（分钟）</span><div class="durations"><button data-min="90">90</button><button data-min="120" aria-pressed="true">120</button><button data-min="150">150</button></div></div>
+</div>
+<div class="actions">
+<button id="reset"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a8.8 8.8 0 1 1 1.3 7"/></svg>重置</button>
+<button id="toggle" class="primary"><svg viewBox="0 0 24 24" stroke="none" fill="currentColor" style="fill:currentColor;stroke:none"><path id="icon" d="M5 4Q5 1 8 3L21 11Q23 12 21 13L8 21Q5 23 5 20Z"/></svg><span id="caption">开始考试</span></button>
+</div>
+</div>
+</section>
+</main>
+<dialog id="confirm"><h2>重置本次考试？</h2><p>计时将回到开考时间，保留当前设置。</p><form method="dialog"><button value="no" autofocus>取消</button><button value="yes" class="primary">确认重置</button></form></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),start=$('start'),end=$('end'),quick=[...document.querySelectorAll('[data-min]')];
+const pad=n=>String(n).padStart(2,'0');
+function hm(n){n=(n+1440)%1440;return pad(Math.floor(n/60))+':'+pad(n%60)}
+function hms(s){return hm(Math.floor(s/60))+':'+pad(s%60)}
+function minutes(t){const [h,m]=t.split(':').map(Number);return h*60+m}
+function arc(angle){return 'rotate('+angle+')'}
+for(let i=0;i<60;i++){
+ const major=i%5===0, a=i*Math.PI/30;
+ $('ticks').insertAdjacentHTML('beforeend','<path transform="'+arc(i*6)+'" d="M0 -155V-'+(major?142:149)+'" stroke="'+(major?'#273955':'#8d9fbc')+'" stroke-width="'+(major?3.8:1.6)+'"/>');
+ if(major)$('nums').insertAdjacentHTML('beforeend','<text x="'+(118*Math.sin(a))+'" y="'+(-118*Math.cos(a)+9)+'">'+(i/5||12)+'</text>');
+}
+const storageKey='mock-exam-clock.v2',play=$('icon').getAttribute('d');
+let mode='ready',a=870,b=990,duration=7200,base=0,anchor=0,enabled=true,ctx,previous=0,lock=null,valid=true;
+function save(){
+ try{localStorage.setItem(storageKey,JSON.stringify({mode,a,b,base,anchor,enabled}))}catch{}
+}
+function load(){
+ try{
+ const s=JSON.parse(localStorage.getItem(storageKey));
+ if(!s||![s.a,s.b].every(t=>Number.isInteger(t)&&t>=0&&t<1440)||s.a===s.b||!['running','ready','paused','done'].includes(s.mode)||!Number.isFinite(s.base)||!Number.isFinite(s.anchor))return;
+ ({mode,a,b,base,anchor,enabled}=s);
+ start.value=hm(a);end.value=hm(b);duration=((b-a+1440)%1440)*60;
+ }catch{}
+}
+function arm(){
+ if(!enabled)return;
+ try{ctx??=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume().catch(()=>{})}catch{}
+}
+function chime(finish){
+ if(!enabled||!ctx||ctx.state!=='running')return;
+ const t=ctx.currentTime;
+ (finish?[659,523,392,523]:[659,880]).forEach((hz,i)=>{
+ const o=ctx.createOscillator(),g=ctx.createGain(),at=t+i*.31;
+ o.frequency.value=hz;g.gain.setValueAtTime(.0001,at);
+ g.gain.exponentialRampToValueAtTime(.13,at+.024);
+ g.gain.exponentialRampToValueAtTime(.0001,at+.93);
+ o.connect(g);g.connect(ctx.destination);o.start(at);o.stop(at+1);
+ });
+}
+async function keepOn(){
+ if(!('wakeLock' in navigator))return;
+ try{
+ if(mode!=='running'||document.hidden){if(lock)await lock.release();lock=null;return}
+ if(!lock||lock.released){lock=await navigator.wakeLock.request('screen');if(mode!=='running')await lock.release()}
+ }catch{}
+}
+function elapsed(){
+ return Math.min(duration*1000,base+(mode==='running'?Math.max(0,Date.now()-anchor):0));
+}
+function ui(){
+ const busy=mode==='running'||mode==='paused';
+ $('panel').dataset.mode=mode;
+ $('state').textContent={ready:'未开始',running:'考试中',paused:'已暂停',done:'已交卷'}[mode];
+ $('caption').textContent={ready:'开始考试',running:'暂停考试',paused:'继续考试',done:'再考一次'}[mode];
+ $('icon').setAttribute('d',mode==='running'?'M5 3h5v18H5zM14 3h5v18h-5z':play);
+ start.disabled=end.disabled=busy;
+ $('toggle').disabled=!valid;
+ for(const q of quick){q.disabled=busy;q.setAttribute('aria-pressed',String(valid&&duration===Number(q.dataset.min)*60))}
+ $('from').textContent=hm(a);$('to').textContent=(b<a?'次日 ':'')+hm(b);
+ $('sound').setAttribute('aria-pressed',String(enabled));
+ $('mute').toggleAttribute('hidden',enabled);
+ $('sound').title=enabled?'已开启提示音，剩余 15 分钟、5 分钟及交卷时响铃':'提示音已关闭，点击开启';
+}
+function tick(){
+ let spent=Math.floor(elapsed()/1000),left=duration-spent;
+ if(mode==='running'){
+ if(left===0){
+ mode='done';base=duration*1000;ui();save();keepOn();chime(true);
+ }else if([900,300].some(t=>previous>t&&left<=t))chime(false);
+ }
+ previous=left;
+ const time=(a*60+spent)%86400,stamp=hms(time);
+ const fields=stamp.split(':');
+ ['hh','mm','ss'].forEach((id,i)=>{$(id).textContent=fields[i]});
+ $('now').setAttribute('aria-label','模拟时间 '+stamp);
+ $('left').textContent=hms(left);
+ $('hour').setAttribute('transform',arc(time/120));
+ $('minute').setAttribute('transform',arc(time/10));
+ $('second').setAttribute('transform',arc(time*6));
+ $('fill').style.width=100*spent/duration+'%';
+ $('panel').classList.toggle('warn',mode==='done'||(mode==='running'&&left<=300));
+ const note=!valid?'请填写完整的开考和交卷时间，两个时间不能相同。':
+ mode==='done'?'考试结束，请停止答题。':
+ mode==='running'&&left<=300&&duration>300?'最后 5 分钟，请检查答卷。':
+ mode==='running'&&left<=900&&left>840&&duration>900?'距离交卷还有 15 分钟，请注意时间。':
+ mode==='ready'&&b<a?'交卷时间在次日，考试时长为 '+Math.floor(duration/3600)+' 小时 '+duration/60%60+' 分钟。':'';
+ if($('message').textContent!==note)$('message').textContent=note;
+ document.title=mode==='running'?hms(left)+' · 剩余时间':mode==='done'?'考试结束':'模拟考试计时器';
+}
+function configure(){
+ const x=minutes(start.value),y=minutes(end.value);
+ valid=Number.isInteger(x)&&Number.isInteger(y)&&x!==y;
+ mode='ready';base=0;anchor=0;
+ if(valid){a=x;b=y;duration=((b-a+1440)%1440)*60;save()}
+ ui();tick();
+}
+function reset(){
+ mode='ready';base=0;anchor=0;start.value=hm(a);end.value=hm(b);configure();keepOn();
+}
+start.oninput=end.oninput=configure;
+for(const q of quick)q.onclick=()=>{
+ if(!start.value)start.value=hm(a);
+ end.value=hm(minutes(start.value)+Number(q.dataset.min));configure()
+};
+$('toggle').onclick=()=>{
+ if(!valid)return;
+ if(mode==='running'){
+ const ms=elapsed();if(ms>=duration*1000){tick();return}
+ base=ms;mode='paused';
+ }else{
+ arm();if(mode!=='paused')base=0;
+ anchor=Date.now();mode='running';previous=duration-Math.floor(base/1000);
+ }
+ ui();tick();save();keepOn();
+};
+$('reset').onclick=()=>{
+ if(mode==='ready'||mode==='done')return reset();
+ $('confirm').returnValue='no';$('confirm').showModal();
+};
+$('confirm').onclose=()=>{if($('confirm').returnValue==='yes')reset()};
+$('sound').onclick=()=>{enabled=!enabled;arm();ui();save();if(enabled)chime(false)};
+$('full').onclick=async()=>{
+ try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
+ catch{alert('当前浏览器不支持网页全屏，请使用浏览器的全屏功能。')}
+};
+if(!document.fullscreenEnabled)$('full').hidden=true;
+document.addEventListener('fullscreenchange',()=>{
+ const full=!!document.fullscreenElement;
+ $('full').title=full?'退出全屏':'全屏';$('full').setAttribute('aria-label',$('full').title);
+ $('corners').setAttribute('d',full?'M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6':'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6');
+});
+document.addEventListener('visibilitychange',()=>{tick();keepOn()});
+document.addEventListener('pointerdown',()=>{if(mode==='running')arm()});
+document.addEventListener('keydown',e=>{
+ if(e.code==='Space'&&!e.repeat&&!$('confirm').open&&e.target===document.body){e.preventDefault();$('toggle').click()}
+});
+load();ui();tick();keepOn();
+setInterval(()=>{if(mode==='running')tick()},200);
+</script>
+</body>
+</html>
